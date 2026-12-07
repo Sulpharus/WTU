@@ -1,0 +1,101 @@
+<Window x:Class="WTU.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="WTU - Windows Toolbox Ultimate" Width="1280" Height="840" MinWidth="980" MinHeight="620"
+        WindowStartupLocation="CenterScreen" Icon="/Assets/app.ico"
+        Background="{StaticResource B.Background}" FontFamily="{StaticResource F.Ui}" FontSize="13"
+        Foreground="{StaticResource B.Text}">
+    <Window.Resources>
+        <FontFamily x:Key="Icons">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+    </Window.Resources>
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="232"/>
+            <ColumnDefinition/>
+        </Grid.ColumnDefinitions>
+
+        <!-- ===== Sidebar ===== -->
+        <DockPanel Background="{StaticResource B.Sidebar}">
+            <StackPanel DockPanel.Dock="Top" Margin="20,22,20,22">
+                <StackPanel Orientation="Horizontal">
+                    <Image x:Name="LogoImage" Width="30" Height="30" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="WTU" FontSize="19" FontWeight="Bold" Foreground="White"/>
+                        <TextBlock Text="Windows Toolbox Ultimate" FontSize="11" Foreground="#8C97A8" Margin="0,-1,0,0"/>
+                    </StackPanel>
+                </StackPanel>
+            </StackPanel>
+
+            <StackPanel DockPanel.Dock="Bottom" Margin="20,0,20,18">
+                <Border x:Name="AdminBadge" Background="#3A2F12" CornerRadius="6" Padding="10,7" Margin="0,0,0,10" Visibility="Collapsed" Cursor="Hand"
+                        ToolTip="Machine-wide installs are waiting. Open Activity and click &quot;Run admin tasks&quot; to approve all of them with one prompt."
+                        MouseLeftButtonUp="AdminBadge_Click">
+                    <TextBlock x:Name="AdminBadgeText" Foreground="#F5C84C" FontSize="12" TextWrapping="Wrap"/>
+                </Border>
+                <Border x:Name="NonAdminBadge" Background="#13301C" CornerRadius="6" Padding="10,7" Margin="0,0,0,10" Visibility="Collapsed"
+                        ToolTip="Only tools that install and run without admin rights are offered. Admin features are disabled.">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock FontFamily="{StaticResource Icons}" Text="&#xE72E;" Foreground="#5FD47A" Margin="0,1,8,0"/>
+                        <TextBlock Text="Non-admin mode" Foreground="#5FD47A" FontSize="12" FontWeight="SemiBold"/>
+                    </StackPanel>
+                </Border>
+                <ToggleButton x:Name="NonAdminToggle" Style="{StaticResource Toggle.Switch}" Margin="-8,0,-8,2" AutomationProperties.Name="Non-admin mode"
+                              ToolTip="Hide every tool and feature that needs admin rights. Turned on automatically for accounts that can't get admin rights.">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock FontFamily="{StaticResource Icons}" Text="&#xE7EF;" Foreground="#C9D1DC" Margin="0,1,10,0"/>
+                        <TextBlock Text="Non-admin mode" Foreground="#C9D1DC" FontSize="13"/>
+                    </StackPanel>
+                </ToggleButton>
+                <ToggleButton x:Name="ThemeToggle" Style="{StaticResource Toggle.Switch}" Margin="-8,0,-8,10" AutomationProperties.Name="Dark mode"
+                              ToolTip="Switch between the light and dark theme. Your choice is remembered.">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock FontFamily="{StaticResource Icons}" Text="&#xE708;" Foreground="#C9D1DC" Margin="0,1,10,0"/>
+                        <TextBlock Text="Dark mode" Foreground="#C9D1DC" FontSize="13"/>
+                    </StackPanel>
+                </ToggleButton>
+                <TextBlock x:Name="AdminText" FontSize="11.5" Foreground="#8C97A8" TextWrapping="Wrap"/>
+                <TextBlock x:Name="VersionText" FontSize="11" Foreground="#6C7788" Margin="0,4,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+
+            <StackPanel>
+                <RadioButton x:Name="NavDiscover" Style="{StaticResource Nav.Item}" IsChecked="True" Checked="Nav_Checked"
+                             ToolTip="Search every tool WTU can install. Describe what you want to do; smart search understands meaning, not just names.">
+                    <StackPanel Orientation="Horizontal"><TextBlock FontFamily="{StaticResource Icons}" Text="&#xE721;" Margin="0,2,12,0"/><TextBlock Text="Discover"/></StackPanel>
+                </RadioButton>
+                <RadioButton x:Name="NavInstalled" Style="{StaticResource Nav.Item}" Checked="Nav_Checked"
+                             ToolTip="Tools installed through WTU, plus catalog tools WTU found already on this PC.">
+                    <StackPanel Orientation="Horizontal"><TextBlock FontFamily="{StaticResource Icons}" Text="&#xE74C;" Margin="0,2,12,0"/><TextBlock Text="Installed"/></StackPanel>
+                </RadioButton>
+                <RadioButton x:Name="NavUpdates" Style="{StaticResource Nav.Item}" Checked="Nav_Checked"
+                             ToolTip="Newer versions of your installed tools.">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock FontFamily="{StaticResource Icons}" Text="&#xE895;" Margin="0,2,12,0"/><TextBlock Text="Updates"/>
+                        <Border x:Name="UpdatesCount" Background="#3D7EF5" CornerRadius="8" Padding="6,0" Margin="8,1,0,0" Visibility="Collapsed">
+                            <TextBlock x:Name="UpdatesCountText" Foreground="White" FontSize="11" FontWeight="SemiBold"/>
+                        </Border>
+                    </StackPanel>
+                </RadioButton>
+                <RadioButton x:Name="NavAddons" Style="{StaticResource Nav.Item}" Checked="Nav_Checked"
+                             ToolTip="Your own tools, installed straight from GitHub repositories that contain a wtu-addon.json.">
+                    <StackPanel Orientation="Horizontal"><TextBlock FontFamily="{StaticResource Icons}" Text="&#xEA86;" Margin="0,2,12,0"/><TextBlock Text="Addons"/></StackPanel>
+                </RadioButton>
+                <Border Height="1" Background="#2E3646" Margin="20,10"/>
+                <RadioButton x:Name="NavActivity" Style="{StaticResource Nav.Item}" Checked="Nav_Checked"
+                             ToolTip="Downloads, installs and uninstalls: progress and logs.">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock FontFamily="{StaticResource Icons}" Text="&#xE81C;" Margin="0,2,12,0"/><TextBlock Text="Activity"/>
+                        <Border x:Name="ActivityCount" Background="#3D7EF5" CornerRadius="8" Padding="6,0" Margin="8,1,0,0" Visibility="Collapsed">
+                            <TextBlock x:Name="ActivityCountText" Foreground="White" FontSize="11" FontWeight="SemiBold"/>
+                        </Border>
+                    </StackPanel>
+                </RadioButton>
+                <RadioButton x:Name="NavSettings" Style="{StaticResource Nav.Item}" Checked="Nav_Checked"
+                             ToolTip="Folder, Windows integration, admin rights, smart search and catalog sources.">
+                    <StackPanel Orientation="Horizontal"><TextBlock FontFamily="{StaticResource Icons}" Text="&#xE713;" Margin="0,2,12,0"/><TextBlock Text="Settings"/></StackPanel>
+                </RadioButton>
+            </StackPanel>
+        </DockPanel>
+
+        <ContentControl x:Name="Host" Grid.Column="1"/>
+    </Grid>
+</Window>

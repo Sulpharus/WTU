@@ -1,0 +1,212 @@
+{
+  "schema": 1,
+  "tools": [
+    {
+      "id": "everything",
+      "name": "Everything",
+      "publisher": "voidtools",
+      "description": "Instant file and folder name search for the whole PC. Finds any file by name in milliseconds as you type.",
+      "homepage": "https://www.voidtools.com/",
+      "license": "Freeware",
+      "category": "Files & Search",
+      "tags": ["file search", "find files", "instant search", "locate"],
+      "keywords": ["where is my file", "search drive", "filename", "find documents quickly"],
+      "source": { "type": "url", "url": "https://www.voidtools.com/Everything-1.4.1.1026.x64.zip", "version": "1.4.1.1026" },
+      "install": { "kind": "zip", "launch": "everything.exe" },
+      "sha256": "8efd75d62eaf73d616ffc1de7ba1e88abe1742dce800aa6b4ddb81e11e5fed79"
+    },
+    {
+      "id": "wiztree",
+      "name": "WizTree",
+      "publisher": "Antibody Software",
+      "description": "Very fast disk space analyzer. Shows which files and folders use the most space as a tree and a treemap.",
+      "homepage": "https://diskanalyzer.com/",
+      "license": "Free for personal use",
+      "category": "Disk & Storage",
+      "tags": ["disk usage", "disk space", "treemap", "storage analyzer"],
+      "keywords": ["find big files", "what is filling my drive", "large folders", "free up space", "drive full"],
+      "source": { "type": "url", "url": "https://diskanalyzer.com/files/wiztree_4_30_portable.zip", "version": "4.30" },
+      "install": { "kind": "zip", "launch": "WizTree64.exe" },
+      "sha256": "8367f467070a8cf6e0608eace0dfc96796ed145e291e88f96d2621ea45fd7b5e"
+    },
+    {
+      "id": "sysinternals-suite",
+      "name": "Sysinternals Suite",
+      "publisher": "Microsoft",
+      "description": "Microsoft's collection of advanced troubleshooting utilities: Process Explorer, Autoruns, Process Monitor, TCPView and more.",
+      "homepage": "https://learn.microsoft.com/sysinternals/",
+      "license": "Freeware",
+      "category": "System & Diagnostics",
+      "tags": ["process explorer", "autoruns", "process monitor", "troubleshooting", "diagnostics"],
+      "keywords": ["task manager alternative", "startup programs", "what is running", "debug windows", "network connections"],
+      "source": { "type": "url", "url": "https://download.sysinternals.com/files/SysinternalsSuite.zip", "version": "rolling" },
+      "install": { "kind": "zip", "launch": "procexp64.exe" }
+    },
+    {
+      "id": "notepad-plus-plus",
+      "name": "Notepad++",
+      "publisher": "Don Ho",
+      "description": "Fast, lightweight source code and text editor with tabs, syntax highlighting, macros and plugins.",
+      "homepage": "https://notepad-plus-plus.org/",
+      "license": "GPL-3.0",
+      "category": "Text & Code",
+      "tags": ["text editor", "code editor", "notepad", "syntax highlighting"],
+      "keywords": ["edit text files", "open log file", "write code", "replace notepad"],
+      "source": { "type": "github", "repo": "notepad-plus-plus/notepad-plus-plus", "assetPattern": "^npp\\.[\\d.]+\\.portable\\.x64\\.zip$" },
+      "install": { "kind": "zip", "launch": "notepad++.exe" }
+    },
+    {
+      "id": "7zip",
+      "name": "7-Zip",
+      "publisher": "Igor Pavlov",
+      "description": "File archiver with a high compression ratio. Opens and creates 7z, ZIP, RAR, TAR, ISO and many more archive formats.",
+      "homepage": "https://www.7-zip.org/",
+      "license": "LGPL-2.1",
+      "category": "Files & Search",
+      "tags": ["archive", "zip", "compression", "extract", "rar"],
+      "keywords": ["unzip files", "compress folder", "open rar", "extract archive", "make zip smaller"],
+      "source": { "type": "github", "repo": "ip7z/7zip", "assetPattern": "^7z\\d+-x64\\.exe$" },
+      "install": { "kind": "exe-installer", "scopes": ["machine"], "silentArgs": { "machine": "/S" }, "launch": "7zFM.exe" },
+      "detect": { "displayNameRegex": "^7-Zip" }
+    },
+    {
+      "id": "powertoys",
+      "name": "PowerToys",
+      "publisher": "Microsoft",
+      "description": "Power-user utilities for Windows: FancyZones window layouts, PowerRename, Color Picker, Run launcher, Always on Top and more.",
+      "homepage": "https://learn.microsoft.com/windows/powertoys/",
+      "license": "MIT",
+      "category": "Productivity",
+      "tags": ["window manager", "fancyzones", "power rename", "color picker", "keyboard remap"],
+      "keywords": ["snap windows", "rename many files", "remap keys", "pick color from screen", "keep window on top"],
+      "source": {
+        "type": "github", "repo": "microsoft/PowerToys",
+        "assetPattern": "^PowerToysUserSetup-[\\d.]+-x64\\.exe$",
+        "machineAssetPattern": "^PowerToysSetup-[\\d.]+-x64\\.exe$"
+      },
+      "install": { "kind": "exe-installer", "scopes": ["user", "machine"], "silentArgs": { "user": "/quiet /norestart", "machine": "/quiet /norestart" }, "launch": "PowerToys.exe" },
+      "detect": { "displayNameRegex": "^PowerToys" }
+    },
+    {
+      "id": "sharex",
+      "name": "ShareX",
+      "publisher": "ShareX Team",
+      "description": "Screenshot and screen recording tool with annotation, OCR, GIF capture and automatic upload workflows.",
+      "homepage": "https://getsharex.com/",
+      "license": "GPL-3.0",
+      "category": "Media & Capture",
+      "tags": ["screenshot", "screen recorder", "screen capture", "gif", "ocr"],
+      "keywords": ["capture screen", "record my screen", "snip", "annotate screenshot", "text from image"],
+      "source": { "type": "github", "repo": "ShareX/ShareX", "assetPattern": "^ShareX-[\\d.]+-portable-x64\\.zip$" },
+      "install": { "kind": "zip", "launch": "ShareX.exe" }
+    },
+    {
+      "id": "rufus",
+      "name": "Rufus",
+      "publisher": "Pete Batard",
+      "description": "Creates bootable USB drives from ISO images (Windows, Linux, UEFI). Needs admin rights to write to USB drives.",
+      "homepage": "https://rufus.ie/",
+      "license": "GPL-3.0",
+      "category": "Disk & Storage",
+      "tags": ["bootable usb", "iso", "usb flash", "installer media"],
+      "keywords": ["make boot stick", "install windows from usb", "burn iso to usb", "linux live usb"],
+      "source": { "type": "github", "repo": "pbatard/rufus", "assetPattern": "^rufus-[\\d.]+p\\.exe$" },
+      "install": { "kind": "portable-exe", "runAsAdmin": true }
+    },
+    {
+      "id": "git",
+      "name": "Git for Windows",
+      "publisher": "The Git Development Community",
+      "description": "Git version control with Git Bash, Git GUI and shell integration.",
+      "homepage": "https://gitforwindows.org/",
+      "license": "GPL-2.0",
+      "category": "Developer",
+      "tags": ["version control", "git", "bash", "source control"],
+      "keywords": ["clone repository", "commit code", "github", "unix shell"],
+      "source": { "type": "github", "repo": "git-for-windows/git", "assetPattern": "^Git-[\\d.]+-64-bit\\.exe$" },
+      "install": {
+        "kind": "exe-installer", "scopes": ["user", "machine"],
+        "silentArgs": {
+          "user": "/VERYSILENT /NORESTART /SUPPRESSMSGBOXES /SP- /CURRENTUSER",
+          "machine": "/VERYSILENT /NORESTART /SUPPRESSMSGBOXES /SP- /ALLUSERS"
+        },
+        "launch": "git-bash.exe"
+      },
+      "detect": { "displayNameRegex": "^Git( version [\\d.]+)?$" }
+    },
+    {
+      "id": "vscode",
+      "name": "Visual Studio Code",
+      "publisher": "Microsoft",
+      "description": "Free code editor with debugging, Git integration, IntelliSense and a huge extension marketplace.",
+      "homepage": "https://code.visualstudio.com/",
+      "license": "Microsoft Software License",
+      "category": "Developer",
+      "tags": ["code editor", "ide", "programming", "developer"],
+      "keywords": ["write code", "edit projects", "debug program", "web development"],
+      "source": {
+        "type": "url", "version": "latest",
+        "url": "https://update.code.visualstudio.com/latest/win32-x64-user/stable",
+        "machineUrl": "https://update.code.visualstudio.com/latest/win32-x64/stable"
+      },
+      "install": {
+        "kind": "exe-installer", "scopes": ["user", "machine"],
+        "silentArgs": { "user": "/VERYSILENT /NORESTART /SP- /MERGETASKS=!runcode", "machine": "/VERYSILENT /NORESTART /SP- /MERGETASKS=!runcode" },
+        "launch": "Code.exe"
+      },
+      "detect": { "displayNameRegex": "^Microsoft Visual Studio Code" }
+    },
+    {
+      "id": "powershell7",
+      "name": "PowerShell 7",
+      "publisher": "Microsoft",
+      "description": "The modern, cross-platform PowerShell. This portable build runs side by side with Windows PowerShell 5.1.",
+      "homepage": "https://github.com/PowerShell/PowerShell",
+      "license": "MIT",
+      "category": "Developer",
+      "tags": ["shell", "terminal", "scripting", "command line", "pwsh"],
+      "keywords": ["run scripts", "automate windows", "console", "command prompt"],
+      "source": { "type": "github", "repo": "PowerShell/PowerShell", "assetPattern": "^PowerShell-[\\d.]+-win-x64\\.zip$" },
+      "install": { "kind": "zip", "launch": "pwsh.exe" }
+    },
+    {
+      "id": "localsend",
+      "name": "LocalSend",
+      "publisher": "LocalSend",
+      "description": "Share files and messages with nearby devices over the local network, without internet or an account. Works with phones too.",
+      "homepage": "https://localsend.org/",
+      "license": "Apache-2.0",
+      "category": "Network & Sharing",
+      "tags": ["file transfer", "airdrop alternative", "share files", "lan"],
+      "keywords": ["send file to phone", "copy files between computers", "wireless transfer"],
+      "source": { "type": "github", "repo": "localsend/localsend", "assetPattern": "^LocalSend-[\\d.]+-windows-x86-64\\.zip$" },
+      "install": { "kind": "zip", "launch": "localsend_app.exe" }
+    },
+    {
+      "id": "flow-launcher",
+      "name": "Flow Launcher",
+      "publisher": "Flow Launcher Team",
+      "description": "Keyboard launcher: search apps, files, bookmarks and run commands from one search bar. Extensible with plugins.",
+      "homepage": "https://www.flowlauncher.com/",
+      "license": "MIT",
+      "category": "Productivity",
+      "tags": ["launcher", "spotlight", "quick search", "keyboard"],
+      "keywords": ["open apps fast", "alfred for windows", "run command", "search bar"],
+      "source": { "type": "github", "repo": "Flow-Launcher/Flow.Launcher", "assetPattern": "^Flow-Launcher-Portable\\.zip$" },
+      "install": { "kind": "zip", "launch": "Flow.Launcher.exe" }
+    },
+    {
+      "id": "windows-terminal",
+      "name": "Windows Terminal",
+      "publisher": "Microsoft",
+      "description": "Modern tabbed terminal for Command Prompt, PowerShell and WSL, with themes and split panes.",
+      "homepage": "https://github.com/microsoft/terminal",
+      "license": "MIT",
+      "category": "Developer",
+      "tags": ["terminal", "console", "tabs", "command line"],
+      "keywords": ["better command prompt", "cmd tabs", "wsl shell"],
+      "source": { "type": "winget", "wingetId": "Microsoft.WindowsTerminal" },
+      "install": { "kind": "winget", "scopes": ["user"], "launch": "wt.exe" }
+    }
+  ]
+}

@@ -1,0 +1,84 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- ===== Dark palette: same keys as Palette.xaml (light); Theme.cs swaps the two ===== -->
+    <Color x:Key="C.Background">#11151C</Color>
+    <Color x:Key="C.Surface">#191E28</Color>
+    <Color x:Key="C.SurfaceAlt">#212735</Color>
+    <Color x:Key="C.SurfaceHover">#283042</Color>
+    <Color x:Key="C.Border">#2B3342</Color>
+    <Color x:Key="C.BorderStrong">#3C4659</Color>
+    <Color x:Key="C.Text">#E6EAF0</Color>
+    <Color x:Key="C.TextMuted">#9AA4B3</Color>
+    <Color x:Key="C.TextInverse">#FFFFFF</Color>
+    <Color x:Key="C.Sidebar">#0B0E14</Color>
+    <Color x:Key="C.SidebarHover">#171C27</Color>
+    <Color x:Key="C.SidebarSelected">#222A3A</Color>
+    <Color x:Key="C.SidebarText">#C3CCD8</Color>
+    <Color x:Key="C.Accent">#3D7EF5</Color>
+    <Color x:Key="C.AccentHover">#5A92F7</Color>
+    <Color x:Key="C.AccentSoft">#1A2944</Color>
+    <Color x:Key="C.Danger">#F0524A</Color>
+    <Color x:Key="C.DangerHover">#FF6F67</Color>
+    <Color x:Key="C.DangerSoft">#3A1C1F</Color>
+    <Color x:Key="C.Warning">#D9A43B</Color>
+    <Color x:Key="C.WarningSoft">#33290F</Color>
+    <Color x:Key="C.Success">#3FB950</Color>
+    <Color x:Key="C.SuccessSoft">#13301C</Color>
+    <Color x:Key="C.WarningBorder">#6B5418</Color>
+    <Color x:Key="C.DangerBorder">#6E2A2D</Color>
+    <Color x:Key="C.InfoBorder">#2D4A7A</Color>
+    <Color x:Key="C.Overlay">#9911151C</Color>
+    <Color x:Key="C.ScrollThumb">#3C4659</Color>
+    <Color x:Key="C.ScrollThumbHover">#56627A</Color>
+    <Color x:Key="C.Selection">#2F5BB0</Color>
+
+    <!-- Badge / category colours -->
+    <Color x:Key="C.Portable">#10B981</Color>
+    <Color x:Key="C.NonPortable">#3B82F6</Color>
+    <Color x:Key="C.Admin">#F59E0B</Color>
+    <Color x:Key="C.Addon">#8B5CF6</Color>
+    <Color x:Key="C.Brand2">#7C3AED</Color>
+
+    <SolidColorBrush x:Key="B.Background" Color="{StaticResource C.Background}"/>
+    <SolidColorBrush x:Key="B.Surface" Color="{StaticResource C.Surface}"/>
+    <SolidColorBrush x:Key="B.SurfaceAlt" Color="{StaticResource C.SurfaceAlt}"/>
+    <SolidColorBrush x:Key="B.SurfaceHover" Color="{StaticResource C.SurfaceHover}"/>
+    <SolidColorBrush x:Key="B.Border" Color="{StaticResource C.Border}"/>
+    <SolidColorBrush x:Key="B.BorderStrong" Color="{StaticResource C.BorderStrong}"/>
+    <SolidColorBrush x:Key="B.Text" Color="{StaticResource C.Text}"/>
+    <SolidColorBrush x:Key="B.TextMuted" Color="{StaticResource C.TextMuted}"/>
+    <SolidColorBrush x:Key="B.TextInverse" Color="{StaticResource C.TextInverse}"/>
+    <SolidColorBrush x:Key="B.Sidebar" Color="{StaticResource C.Sidebar}"/>
+    <SolidColorBrush x:Key="B.SidebarHover" Color="{StaticResource C.SidebarHover}"/>
+    <SolidColorBrush x:Key="B.SidebarSelected" Color="{StaticResource C.SidebarSelected}"/>
+    <SolidColorBrush x:Key="B.SidebarText" Color="{StaticResource C.SidebarText}"/>
+    <SolidColorBrush x:Key="B.Accent" Color="{StaticResource C.Accent}"/>
+    <SolidColorBrush x:Key="B.AccentHover" Color="{StaticResource C.AccentHover}"/>
+    <SolidColorBrush x:Key="B.AccentSoft" Color="{StaticResource C.AccentSoft}"/>
+    <SolidColorBrush x:Key="B.Danger" Color="{StaticResource C.Danger}"/>
+    <SolidColorBrush x:Key="B.DangerHover" Color="{StaticResource C.DangerHover}"/>
+    <SolidColorBrush x:Key="B.DangerSoft" Color="{StaticResource C.DangerSoft}"/>
+    <SolidColorBrush x:Key="B.Warning" Color="{StaticResource C.Warning}"/>
+    <SolidColorBrush x:Key="B.WarningSoft" Color="{StaticResource C.WarningSoft}"/>
+    <SolidColorBrush x:Key="B.Success" Color="{StaticResource C.Success}"/>
+    <SolidColorBrush x:Key="B.SuccessSoft" Color="{StaticResource C.SuccessSoft}"/>
+    <SolidColorBrush x:Key="B.WarningBorder" Color="{StaticResource C.WarningBorder}"/>
+    <SolidColorBrush x:Key="B.DangerBorder" Color="{StaticResource C.DangerBorder}"/>
+    <SolidColorBrush x:Key="B.InfoBorder" Color="{StaticResource C.InfoBorder}"/>
+    <SolidColorBrush x:Key="B.Overlay" Color="{StaticResource C.Overlay}"/>
+    <SolidColorBrush x:Key="B.ScrollThumb" Color="{StaticResource C.ScrollThumb}"/>
+    <SolidColorBrush x:Key="B.ScrollThumbHover" Color="{StaticResource C.ScrollThumbHover}"/>
+    <SolidColorBrush x:Key="B.Selection" Color="{StaticResource C.Selection}"/>
+
+    <SolidColorBrush x:Key="B.Portable" Color="{StaticResource C.Portable}"/>
+    <SolidColorBrush x:Key="B.NonPortable" Color="{StaticResource C.NonPortable}"/>
+    <SolidColorBrush x:Key="B.Admin" Color="{StaticResource C.Admin}"/>
+    <SolidColorBrush x:Key="B.Addon" Color="{StaticResource C.Addon}"/>
+    <SolidColorBrush x:Key="B.Brand2" Color="{StaticResource C.Brand2}"/>
+
+    <FontFamily x:Key="F.Ui">Segoe UI Variable Text, Segoe UI</FontFamily>
+    <FontFamily x:Key="F.Mono">Cascadia Mono, Consolas</FontFamily>
+    <CornerRadius x:Key="R.Card">8</CornerRadius>
+    <CornerRadius x:Key="R.Control">5</CornerRadius>
+</ResourceDictionary>
+

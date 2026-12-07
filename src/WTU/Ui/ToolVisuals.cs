@@ -1,0 +1,135 @@
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using WTU.Core;
+
+namespace WTU.Ui;
+
+/// <summary>Tool icons (real exe icon when installed, else a category glyph tile) and badges.</summary>
+public static class ToolVisuals
+{
+    public static readonly FontFamily IconFont = new("Segoe Fluent Icons, Segoe MDL2 Assets");
+
+    private static readonly Dictionary<string, (string glyph, Color color)> Categories = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Files & Search"] = ("", Color.FromRgb(0x25, 0x63, 0xEB)),
+        ["Disk & Storage"] = ("", Color.FromRgb(0x0D, 0x94, 0x88)),
+        ["System & Diagnostics"] = ("", Color.FromRgb(0xDC, 0x26, 0x26)),
+        ["Text & Code"] = ("", Color.FromRgb(0x7C, 0x3A, 0xED)),
+        ["Productivity"] = ("", Color.FromRgb(0xD9, 0x77, 0x06)),
+        ["Media & Capture"] = ("", Color.FromRgb(0xDB, 0x27, 0x77)),
+        ["Developer"] = ("", Color.FromRgb(0x47, 0x55, 0x69)),
+        ["Network & Sharing"] = ("", Color.FromRgb(0x05, 0x96, 0x69)),
+        ["My Addons"] = ("", Color.FromRgb(0x8B, 0x5C, 0xF6)),
+    };
+
+    public static (string glyph, Color color) CategoryLook(string category) =>
+        Categories.TryGetValue(category, out var v) ? v : ("", Color.FromRgb(0x64, 0x74, 0x8B));
+
+    public static FrameworkElement Icon(ToolManifest m, InstalledTool? state, double size)
+    {
+        if (state?.LaunchPath is { } exe && File.Exists(exe) && ShellIcon(exe) is { } img)
+        {
+            return new Border
+            {
+                Width = size, Height = size, CornerRadius = new CornerRadius(size * 0.22),
+                Background = ColorKeyToBrush.Get("SurfaceAlt"),
+                Child = new Image { Source = img, Width = size * 0.66, Height = size * 0.66, Stretch = Stretch.Uniform },
+            };
+        }
+        var (glyph, color) = CategoryLook(m.Category);
+        return new Border
+        {
+            Width = size, Height = size, CornerRadius = new CornerRadius(size * 0.22),
+            Background = new LinearGradientBrush(color, Darken(color, 0.75), 45),
+            Child = new TextBlock
+            {
+                Text = glyph, FontFamily = IconFont, FontSize = size * 0.45, Foreground = Brushes.White,
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+            },
+        };
+    }
+
+    private static Color Darken(Color c, double f) => Color.FromRgb((byte)(c.R * f), (byte)(c.G * f), (byte)(c.B * f));
+
+    /// <summary>A small rounded label in a palette colour.</summary>
+    public static Border Badge(string text, string colorKey, string? tip = null)
+    {
+        var c = Application.Current.TryFindResource("C." + colorKey) is Color col ? col : Colors.Gray;
+        return new Border
+        {
+            Style = (Style)Application.Current.FindResource("Badge"),
+            Background = new SolidColorBrush(Color.FromArgb(0x22, c.R, c.G, c.B)),
+            BorderBrush = new SolidColorBrush(Color.FromArgb(0x66, c.R, c.G, c.B)),
+            ToolTip = tip,
+            Margin = new Thickness(0, 4, 5, 0),
+            Child = new TextBlock { Text = text, FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(c) },
+        };
+    }
+
+    /// <summary>Portable/Non-portable, addon, admin, installed and update badges for one tool.</summary>
+    public static WrapPanel Badges(ToolManifest m, InstalledTool? state, string? latest)
+    {
+        var wp = new WrapPanel();
+        if (m.IsPortable)
+            wp.Children.Add(Badge("Portable", "Portable", "Runs from WTU's own folder. Nothing is installed into Windows; removing it just deletes the folder."));
+        else
+            wp.Children.Add(Badge("Non-portable", "NonPortable", "Installed with its official installer (Program Files or your user profile). WTU tracks it and can uninstall it."));
+        if (m.IsAddon) wp.Children.Add(Badge("Addon", "Addon", "One of your own tools, installed from a GitHub repository."));
+        if (m.InstallNeedsAdmin) wp.Children.Add(Badge("Needs admin", "Admin", "Installing needs admin rights (one UAC prompt). Hidden in Non-admin mode."));
+        else if (m.Install.RunAsAdmin) wp.Children.Add(Badge("Runs as admin", "Admin", "The tool itself asks for admin rights when it starts. Hidden in Non-admin mode."));
+        else if (!m.IsPortable && m.SupportsMachineScope) wp.Children.Add(Badge("No admin needed", "Success", "Can be installed just for you without admin rights; optionally for all users (admin)."));
+        else wp.Children.Add(Badge("No admin needed", "Success", "Installs and runs without admin rights."));
+        if (state != null)
+        {
+            var v = string.IsNullOrEmpty(state.Version) ? "" : " " + state.Version;
+            wp.Children.Add(state.External
+                ? Badge("On this PC" + v, "TextMuted", "Already installed on this PC (not by WTU). WTU can still open, update or uninstall it.")
+                : Badge("Installed" + v, "Success", state.InstallDir));
+        }
+        if (latest != null) wp.Children.Add(Badge("Update → " + latest, "Accent", "A newer version is available."));
+        return wp;
+    }
+
+    // ---------- shell icons ----------
+
+    private static readonly Dictionary<string, ImageSource?> Cache = new(StringComparer.OrdinalIgnoreCase);
+
+    public static ImageSource? ShellIcon(string path)
+    {
+        if (Cache.TryGetValue(path, out var hit)) return hit;
+        ImageSource? result = null;
+        var info = new SHFILEINFO();
+        if (SHGetFileInfo(path, 0, ref info, (uint)Marshal.SizeOf<SHFILEINFO>(), 0x100 /*ICON*/ | 0x0 /*LARGE*/) != IntPtr.Zero && info.hIcon != IntPtr.Zero)
+        {
+            try
+            {
+                var src = Imaging.CreateBitmapSourceFromHIcon(info.hIcon, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
+                src.Freeze();
+                result = src;
+            }
+            finally { DestroyIcon(info.hIcon); }
+        }
+        Cache[path] = result;
+        return result;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct SHFILEINFO
+    {
+        public IntPtr hIcon;
+        public int iIcon;
+        public uint dwAttributes;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string szDisplayName;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 80)] public string szTypeName;
+    }
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr SHGetFileInfo(string path, uint attr, ref SHFILEINFO info, uint size, uint flags);
+
+    [DllImport("user32.dll")]
+    private static extern bool DestroyIcon(IntPtr h);
+}
