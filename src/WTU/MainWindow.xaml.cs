@@ -28,7 +28,8 @@ public partial class MainWindow : Window
         Action refresh = () => Dispatcher.BeginInvoke(RefreshBadges);
         App.Jobs.Changed += refresh;
         App.Installer.StateChanged += refresh;
-        Closed += (_, _) => { App.Jobs.Changed -= refresh; App.Installer.StateChanged -= refresh; };
+        App.Updater.Changed += refresh;
+        Closed += (_, _) => { App.Jobs.Changed -= refresh; App.Installer.StateChanged -= refresh; App.Updater.Changed -= refresh; };
         Loaded += (_, _) =>
         {
             RefreshBadges();
@@ -84,9 +85,33 @@ public partial class MainWindow : Window
         int updates = App.Db.Items.Count(t => App.Installer.HasUpdate(t.Id, out _));
         UpdatesCount.Visibility = updates > 0 ? Visibility.Visible : Visibility.Collapsed;
         UpdatesCountText.Text = updates.ToString();
+
+        var u = App.Updater;
+        bool show = u.Staged != null && u.CanApply;
+        SelfUpdateBadge.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        SelfUpdateText.Text = $"WTU {u.Staged} is ready · restart";
     }
 
     private void AdminBadge_Click(object sender, MouseButtonEventArgs e) => ShowActivity();
+
+    private void SelfUpdateBadge_Click(object sender, MouseButtonEventArgs e) => RestartIntoUpdate();
+
+    /// <summary>Swaps in the downloaded WTU version and starts it (waits until no install job is running).</summary>
+    public static void RestartIntoUpdate()
+    {
+        if (App.Jobs.Jobs.Any(j => j.IsActive))
+        {
+            Ask.Info("Jobs are running", "Wait until the installs in Activity are finished, then restart. The update is also installed automatically when you close WTU.");
+            return;
+        }
+        try
+        {
+            if (!App.Updater.Apply()) return;
+            SelfInstall.Relaunch(App.Paths.Exe, "--nosplash");
+            Application.Current.Shutdown();
+        }
+        catch (Exception ex) { Ask.Error("Update failed", ex.Message); }
+    }
 
     private void SetNonAdmin(bool on)
     {
@@ -138,8 +163,34 @@ public partial class MainWindow : Window
                     await App.Search.BuildAsync();
             }
             catch { }
-            try { await App.Installer.CheckUpdatesAsync(); } catch { }
+            await PeriodicUpdateCheckAsync();
         });
+        // Re-check every few hours while WTU stays open.
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromHours(4) };
+        timer.Tick += (_, _) => _ = Task.Run(PeriodicUpdateCheckAsync);
+        timer.Start();
+    }
+
+    /// <summary>
+    /// Tool/addon update check (Settings: CheckToolUpdates), optional automatic install of portable updates
+    /// (AutoInstallToolUpdates), and the WTU self-update (AutoUpdate).
+    /// </summary>
+    private static async Task PeriodicUpdateCheckAsync()
+    {
+        var s = App.Settings;
+        if (s.CheckToolUpdates)
+        {
+            try { await App.Installer.CheckUpdatesAsync(); } catch { }
+            if (s.AutoInstallToolUpdates)
+                await Application.Current.Dispatcher.InvokeAsync(() =>
+                {
+                    foreach (var t in App.Installer.Updatable().Where(t => t.Portable))
+                        if (App.Catalog.Find(t.Id) is { } m && App.Installer.Blocked(m) == null && !App.Jobs.HasActiveJob(m.Id))
+                            App.Jobs.Enqueue(JobKind.Update, m, t.Scope);
+                });
+        }
+        if (s.AutoUpdate && App.Paths.IsSetUp)
+            try { await App.Updater.CheckAsync(download: App.Updater.CanApply); } catch { }
     }
 
     /// <summary>Debug aid: --snapshot &lt;dir&gt; renders every view to PNG (Discover also with a sample query), then exits.</summary>

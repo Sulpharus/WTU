@@ -167,7 +167,7 @@ public sealed class Installer(AppPaths paths, Settings settings, Catalog catalog
         if (t.LaunchPath != null && File.Exists(t.LaunchPath))
         {
             var lnk = Path.Combine(WinIntegration.ToolsMenuFolder, AppPaths.SafeName(m.Name) + ".lnk");
-            WinIntegration.CreateShortcut(lnk, t.LaunchPath, null, t.InstallDir, t.LaunchPath, m.Description);
+            WinIntegration.CreateShortcut(lnk, t.LaunchPath, null, Path.GetDirectoryName(t.LaunchPath), t.LaunchPath, m.Description);
             t.ShortcutPath = lnk;
             log?.Invoke($"Start Menu shortcut: {lnk}");
         }
@@ -198,9 +198,11 @@ public sealed class Installer(AppPaths paths, Settings settings, Catalog catalog
             var found = Directory.EnumerateFiles(dir, Path.GetFileName(l), SearchOption.AllDirectories).FirstOrDefault();
             if (found != null) return found;
         }
+        // Prefer x64 builds over arm/x86 ones, shallow over deep, newest first (an update may leave an older exe next to it).
         var exes = Directory.EnumerateFiles(dir, "*.exe", SearchOption.AllDirectories)
-            .Where(f => !Regex.IsMatch(Path.GetFileName(f), "(?i)unins|uninstall|update|crash|helper"))
-            .OrderBy(f => f.Count(c => c == '\\')).ToList();
+            .Where(f => !Regex.IsMatch(Path.GetFileName(f), "(?i)unins|uninstall|update|crash|helper|vc_?redist|createdump"))
+            .Where(f => !Regex.IsMatch(Path.GetRelativePath(dir, f), @"(?i)(^|[\\_-])(arm64|arm|x86|i386|win32)([\\_.-]|$)"))
+            .OrderBy(f => f.Count(c => c == '\\')).ThenByDescending(File.GetLastWriteTimeUtc).ToList();
         string key = Regex.Replace(m.Id, "[^a-z0-9]", "", RegexOptions.IgnoreCase);
         return exes.FirstOrDefault(f => Regex.Replace(Path.GetFileNameWithoutExtension(f), "[^a-z0-9]", "", RegexOptions.IgnoreCase)
                                            .Contains(key, StringComparison.OrdinalIgnoreCase))
@@ -269,6 +271,9 @@ public sealed class Installer(AppPaths paths, Settings settings, Catalog catalog
         }
         var cmd = InstallerCommand(m, scope, file);
         if (cmd.Exe == file) cmd = cmd with { ExeSha256 = sha };
+        // winget install does nothing for a package that is already there: updates go through winget upgrade.
+        if (m.Install.Kind == InstallKind.Winget && db.Get(m.Id) != null)
+            cmd = cmd with { Args = $"upgrade --id {m.Source.WingetId} --exact --silent --accept-package-agreements --accept-source-agreements --disable-interactivity" };
         return new PreparedInstall(m, scope, cmd, version);
     }
 
@@ -277,7 +282,7 @@ public sealed class Installer(AppPaths paths, Settings settings, Catalog catalog
         log($"Installer exit code: {code}");
         if (code is 3010 or 1641) { log("A restart is needed to finish the installation."); return; } // success, reboot required
         if (code == 0) return;
-        if (m.Install.Kind == InstallKind.Winget && (uint)code == 0x8A15002B) return; // winget: already installed
+        if (m.Install.Kind == InstallKind.Winget && (uint)code is 0x8A15002B or 0x8A150061) return; // winget: no newer version / already installed
         throw new InvalidOperationException($"The installer failed (exit code {code}).");
     }
 
@@ -452,15 +457,47 @@ public sealed class Installer(AppPaths paths, Settings settings, Catalog catalog
     public async Task<List<string>> CheckUpdatesAsync(CancellationToken ct = default)
     {
         var errors = new List<string>();
-        foreach (var t in db.Items)
+        foreach (var t in db.Items.ToList())
         {
             var m = catalog.Find(t.Id);
-            if (m == null || m.Source.Type == SourceType.Winget) continue;
-            try { Latest[t.Id] = (await ResolveAsync(m, t.Scope, ct)).Version; }
-            catch (Exception ex) { errors.Add($"{t.Name}: {ex.Message}"); }
+            if (m == null) continue;
+            try
+            {
+                if (m.Source.Type == SourceType.Winget)
+                {
+                    if (WingetAvailable && await WingetLatestAsync(m.Source.WingetId!, ct) is { } wv) Latest[t.Id] = wv;
+                }
+                else Latest[t.Id] = (await ResolveAsync(m, t.Scope, ct)).Version;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException) { errors.Add($"{t.Name}: {ex.Message}"); }
         }
+        LastUpdateCheck = DateTime.Now;
         StateChanged?.Invoke();
         return errors;
+    }
+
+    public DateTime? LastUpdateCheck { get; private set; }
+
+    /// <summary>Installed tools with a newer version available.</summary>
+    public List<InstalledTool> Updatable() => db.Items.Where(t => HasUpdate(t.Id, out _)).ToList();
+
+    /// <summary>The version winget would install now ("Version:" in winget show).</summary>
+    public static async Task<string?> WingetLatestAsync(string wingetId, CancellationToken ct)
+    {
+        var exe = FindOnPath("winget.exe");
+        if (exe == null) return null;
+        try
+        {
+            var psi = new ProcessStartInfo(exe, $"show --id {wingetId} --exact --disable-interactivity --accept-source-agreements")
+            { UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true, StandardOutputEncoding = System.Text.Encoding.UTF8 };
+            using var proc = Process.Start(psi)!;
+            var output = await proc.StandardOutput.ReadToEndAsync(ct);
+            await proc.WaitForExitAsync(ct);
+            if (proc.ExitCode != 0) return null;
+            var m = Regex.Match(output, @"^\s*Version:\s*(\S+)", RegexOptions.Multiline);
+            return m.Success ? m.Groups[1].Value : null;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException) { return null; }
     }
 
     public static async Task<string?> WingetVersionAsync(string wingetId, CancellationToken ct)

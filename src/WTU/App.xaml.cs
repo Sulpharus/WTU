@@ -17,8 +17,9 @@ public partial class App : Application
     public static Installer Installer { get; private set; } = null!;
     public static SearchService Search { get; private set; } = null!;
     public static JobQueue Jobs { get; private set; } = null!;
+    public static SelfUpdate Updater { get; private set; } = null!;
 
-    public static string Version => typeof(App).Assembly.GetName().Version?.ToString(3) ?? "0.1.0";
+    public static string Version => SelfUpdate.CurrentVersion;
     public static bool HasArg(string a) => Environment.GetCommandLineArgs().Any(x => x.Equals(a, StringComparison.OrdinalIgnoreCase));
     public static string? ArgValue(string a)
     {
@@ -46,6 +47,7 @@ public partial class App : Application
 
         if (ArgValue("--render-icon") is { } iconDir) { Logo.RenderIcon(iconDir); Shutdown(0); return; }
         if (HasArg("--selftest")) { Shutdown(SelfTest.Run(e.Args)); return; }
+        if (ArgValue("--check-catalog") is { } report) { Shutdown(CommandLine.CheckCatalog(report, ArgValue("--ids"))); return; }
         if (ArgValue("--cleanup") is { } old) CleanupOldCopy(old);
 
         if (ArgValue("--uninstall") is { } id) { Shutdown(CommandLine.UninstallTool(id, HasArg("--quiet"))); return; }
@@ -70,7 +72,8 @@ public partial class App : Application
         Installer = new Installer(paths, Settings, Catalog, Db, GitHub);
         Search = new SearchService(paths, Settings, Catalog);
         Jobs = new JobQueue(paths, Catalog, Installer);
-        if (paths.IsSetUp) Db.Load();
+        Updater = new SelfUpdate(paths, Settings, GitHub);
+        if (paths.IsSetUp) { Db.Load(); Updater.Initialize(); }
         Catalog.LoadOffline();
     }
 
@@ -128,6 +131,9 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         Search?.Dispose();
+        // A downloaded WTU update is swapped in on exit, so the next start runs the new version.
+        if (MainWindow is WTU.MainWindow && Settings?.AutoUpdate == true)
+            try { Updater?.Apply(); } catch { }
         base.OnExit(e);
     }
 

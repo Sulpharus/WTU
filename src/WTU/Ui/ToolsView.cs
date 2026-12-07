@@ -30,10 +30,15 @@ public sealed class ToolsView : UserControl
     private readonly ToggleButton _chipNoAdmin = Chip("No admin", "Only tools that install and run without admin rights.");
     private readonly ToggleButton _chipInstalled = Chip("Installed", "Only tools already on this PC.");
     private readonly ToggleButton _chipUnavailable = Chip("Show unavailable", "Also list tools that need admin rights (they can't be installed in Non-admin mode).");
-    private readonly ComboBox _category = new() { MinWidth = 170, Margin = new Thickness(0, 0, 6, 6), ToolTip = "Filter by category" };
+    private readonly WrapPanel _catChips = new() { Margin = new Thickness(0, 0, 0, 2) };
+    private readonly WrapPanel _subChips = new() { Margin = new Thickness(0, 0, 0, 2) };
     private readonly DispatcherTimer _debounce = new() { Interval = TimeSpan.FromMilliseconds(180) };
     private ToolManifest? _selected;
+    private string? _cat, _sub;          // selected library category / subcategory (null = all)
     private string? _lastCategories;
+
+    /// <summary>The library group a tool is listed under: every addon goes to "My Addons", whatever its own category.</summary>
+    private static string GroupOf(ToolManifest m) => m.IsAddon ? "My Addons" : m.Category;
 
     public ToolsView(ToolsMode mode)
     {
@@ -76,7 +81,10 @@ public sealed class ToolsView : UserControl
         }
         if (mode == ToolsMode.Addons)
         {
-            header.Children.Add(Button("Add addon from GitHub…", "Install one of your own tools from a GitHub repository that contains a wtu-addon.json.", (_, _) => AddAddon(), "Btn.Primary"));
+            var addRow = new StackPanel { Orientation = Orientation.Horizontal };
+            addRow.Children.Add(Button("Add addon from GitHub…", "Install one of your own tools from a GitHub repository that contains a wtu-addon.json.", (_, _) => AddAddon(), "Btn.Primary"));
+            addRow.Children.Add(Button("Check addons", "Re-reads every addon repository and makes sure each one still has an installable download.", (_, _) => CheckAddons()));
+            header.Children.Add(addRow);
             header.Children.Add(Callout(
                 "An addon is any GitHub repo with a wtu-addon.json in its root, for example:\n" +
                 "{ \"name\": \"My Tool\", \"description\": \"What it does\", \"tags\": [\"…\"],\n" +
@@ -96,15 +104,15 @@ public sealed class ToolsView : UserControl
         header.Children.Add(_banner);
         if (mode is ToolsMode.Discover or ToolsMode.Addons)
         {
-            var chips = new WrapPanel { Margin = new Thickness(0, 2, 0, 2) };
-            chips.Children.Add(_category);
+            if (mode == ToolsMode.Discover) { header.Children.Add(_catChips); header.Children.Add(_subChips); }
+            var chips = new WrapPanel { Margin = new Thickness(0, 6, 0, 2) };
+            chips.Children.Add(new TextBlock { Text = "Show only", Style = Res<Style>("T.Label"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 6) });
             foreach (var c in new[] { _chipPortable, _chipNonPortable, _chipNoAdmin, _chipInstalled, _chipUnavailable })
             {
                 c.Checked += (_, _) => Refresh();
                 c.Unchecked += (_, _) => Refresh();
                 chips.Children.Add(c);
             }
-            _category.SelectionChanged += (_, _) => Refresh();
             header.Children.Add(chips);
         }
         header.Children.Add(_count);
@@ -143,7 +151,7 @@ public sealed class ToolsView : UserControl
 
     public void SelectFirst()
     {
-        if (_results.Children.Count == 0 || _results.Children[0] is not Border { Tag: string id } || App.Catalog.Find(id) is not { } m) return;
+        if (_results.Children.OfType<Border>().FirstOrDefault() is not { Tag: string id } || App.Catalog.Find(id) is not { } m) return;
         _selected = m;
         ShowDetail(m);
         HighlightSelection();
@@ -172,7 +180,8 @@ public sealed class ToolsView : UserControl
             if (p != np) pool = pool.Where(m => m.IsPortable == p);
             if (_chipNoAdmin.IsChecked == true) pool = pool.Where(m => !m.NeedsAdmin);
             if (_chipInstalled.IsChecked == true) pool = pool.Where(m => inst.StateOf(m.Id) != null);
-            if (_category.SelectedItem is ComboBoxItem { Tag: string cat }) pool = pool.Where(m => m.Category == cat);
+            if (_mode == ToolsMode.Discover && _cat != null) pool = pool.Where(m => GroupOf(m) == _cat);
+            if (_mode == ToolsMode.Discover && _sub != null) pool = pool.Where(m => m.Subcategory == _sub);
         }
         return pool.ToList();
     }
@@ -199,10 +208,30 @@ public sealed class ToolsView : UserControl
         RefreshBanner();
         var pool = Pool();
         var hits = App.Search.Query(_search.Text, pool);
-        _results.Children.Clear();
-        foreach (var h in hits) _results.Children.Add(Card(h));
-
         bool query = _search.Text.Trim().Length > 0;
+        _results.Children.Clear();
+        if (!query && _mode == ToolsMode.Discover)
+        {
+            // Library view: your addons pinned on top, then category › subcategory sections.
+            string? lastGroup = null, lastSub = null;
+            foreach (var h in hits.OrderBy(h => ToolVisuals.CategoryRank(GroupOf(h.Tool))).ThenBy(h => GroupOf(h.Tool))
+                                  .ThenBy(h => h.Tool.IsAddon ? "" : h.Tool.Subcategory ?? "~").ThenBy(h => h.Tool.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                var g = GroupOf(h.Tool);
+                var sub = h.Tool.IsAddon ? null : h.Tool.Subcategory;
+                if (g != lastGroup && _cat == null) _results.Children.Add(GroupHeader(g, lastGroup == null));
+                if (sub != null && (sub != lastSub || g != lastGroup) && _sub == null)
+                    _results.Children.Add(new TextBlock { Text = sub.ToUpperInvariant(), Style = Res<Style>("T.Label"), Margin = new Thickness(2, 8, 0, 6) });
+                lastGroup = g; lastSub = sub;
+                _results.Children.Add(Card(h));
+            }
+        }
+        else
+        {
+            // Ranked results; your addons still come first among the matches (stable sort keeps the ranking).
+            foreach (var h in hits.OrderBy(h => h.Tool.IsAddon ? 0 : 1)) _results.Children.Add(Card(h));
+        }
+
         _count.Text = hits.Count switch
         {
             0 when _mode == ToolsMode.Updates => "Everything is up to date.",
@@ -218,18 +247,56 @@ public sealed class ToolsView : UserControl
         }
     }
 
+    private FrameworkElement GroupHeader(string group, bool first)
+    {
+        var (glyph, color) = ToolVisuals.CategoryLook(group);
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, first ? 2 : 18, 0, 2), Tag = "header" };
+        row.Children.Add(new Border
+        {
+            Width = 26, Height = 26, CornerRadius = new CornerRadius(7), Background = new SolidColorBrush(color), Margin = new Thickness(0, 0, 10, 0),
+            Child = new TextBlock { Text = glyph, FontFamily = ToolVisuals.IconFont, FontSize = 13, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+        });
+        row.Children.Add(new TextBlock { Text = group, Style = Res<Style>("T.H2"), FontSize = 16, VerticalAlignment = VerticalAlignment.Center });
+        if (group == "My Addons")
+            row.Children.Add(new TextBlock { Text = "  ·  pinned", Style = Res<Style>("T.Muted"), VerticalAlignment = VerticalAlignment.Center });
+        return row;
+    }
+
+    /// <summary>Category chips (Discover only) and, once a category is picked, its subcategory chips.</summary>
     private void RefreshCategories()
     {
-        if (_mode is not (ToolsMode.Discover or ToolsMode.Addons)) return;
-        var cats = App.Catalog.Tools.Where(m => _mode != ToolsMode.Addons || m.IsAddon).Select(m => m.Category).Distinct().OrderBy(c => c).ToList();
-        var key = string.Join("|", cats);
+        if (_mode != ToolsMode.Discover) return;
+        var tools = App.Catalog.Tools;
+        var cats = tools.Select(GroupOf).Distinct().OrderBy(ToolVisuals.CategoryRank).ThenBy(c => c).ToList();
+        if (_cat != null && !cats.Contains(_cat)) { _cat = null; _sub = null; }
+        var subs = _cat == null ? [] : tools.Where(m => GroupOf(m) == _cat && !m.IsAddon && m.Subcategory != null).Select(m => m.Subcategory!).Distinct().OrderBy(s => s).ToList();
+        if (_sub != null && !subs.Contains(_sub)) _sub = null;
+        var key = string.Join("|", cats) + "#" + _cat + "#" + string.Join("|", subs) + "#" + _sub;
         if (key == _lastCategories) return;
         _lastCategories = key;
-        var sel = (_category.SelectedItem as ComboBoxItem)?.Tag as string;
-        _category.Items.Clear();
-        _category.Items.Add(new ComboBoxItem { Content = "All categories", Tag = null });
-        foreach (var c in cats) _category.Items.Add(new ComboBoxItem { Content = c, Tag = c });
-        _category.SelectedItem = _category.Items.Cast<ComboBoxItem>().FirstOrDefault(i => Equals(i.Tag, sel)) ?? _category.Items[0];
+
+        ToggleButton Pick(string text, bool on, string tip, Action click)
+        {
+            var b = new ToggleButton { Content = text, IsChecked = on, Style = Res<Style>("Chip"), ToolTip = tip };
+            b.Click += (_, _) => { click(); _lastCategories = null; Refresh(); };
+            return b;
+        }
+        _catChips.Children.Clear();
+        _catChips.Children.Add(Pick("All", _cat == null, "Every category", () => { _cat = null; _sub = null; }));
+        foreach (var c in cats)
+        {
+            int n = tools.Count(m => GroupOf(m) == c);
+            _catChips.Children.Add(Pick($"{c}  {n}", _cat == c, c == "My Addons" ? "Your own tools from GitHub addon repositories" : "Show only " + c,
+                () => { _cat = _cat == c ? null : c; _sub = null; }));
+        }
+        _subChips.Children.Clear();
+        _subChips.Visibility = subs.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (subs.Count > 0)
+        {
+            _subChips.Children.Add(new TextBlock { Text = "›", FontSize = 16, Margin = new Thickness(4, 0, 8, 6), VerticalAlignment = VerticalAlignment.Center, Foreground = ColorKeyToBrush.Get("TextMuted") });
+            _subChips.Children.Add(Pick("All " + _cat, _sub == null, "Every subcategory", () => _sub = null));
+            foreach (var s in subs) _subChips.Children.Add(Pick(s, _sub == s, "Show only " + s, () => _sub = _sub == s ? null : s));
+        }
     }
 
     private void RefreshBanner()
@@ -328,7 +395,7 @@ public sealed class ToolsView : UserControl
 
     private void HighlightSelection()
     {
-        foreach (Border b in _results.Children)
+        foreach (var b in _results.Children.OfType<Border>())
         {
             bool sel = Equals(b.Tag, _selected?.Id);
             b.BorderBrush = ColorKeyToBrush.Get(sel ? "Accent" : "Border");
@@ -455,7 +522,7 @@ public sealed class ToolsView : UserControl
         }, m.Source.Url);
         Fact("Admin rights", m.InstallNeedsAdmin ? "Needed to install" : m.Install.RunAsAdmin ? "Needed to run" : m.SupportsMachineScope ? "Only for an all-users install" : "Not needed");
         Fact("Verified", m.Sha256 != null || m.Source.Type == SourceType.Github ? "SHA-256 checked after download" : "No published checksum");
-        Fact("Category", m.Category);
+        Fact("Category", m.Subcategory != null ? $"{m.Category} › {m.Subcategory}" : m.Category);
         Fact("License", m.License);
         Fact("Installed", state == null ? null : $"{state.Version ?? "unknown version"}{(state.External ? " (not by WTU)" : "")}" + (state.Scope == "machine" ? " · all users" : " · just you"));
         Fact("Latest", latest);
@@ -504,6 +571,22 @@ public sealed class ToolsView : UserControl
             : $"This runs {t.Name}'s own uninstaller{(t.MachineWide ? " with admin rights (one prompt)" : "")}.";
         if (!Ask.Confirm($"Uninstall {t.Name}?", text, "Uninstall", danger: true)) return;
         App.Jobs.EnqueueUninstall(t);
+    }
+
+    private static void CheckAddons()
+    {
+        ProgressDialog.Run("Checking addons", true, (d, p, ct) =>
+        {
+            d.AppendLog("Re-reading wtu-addon.json from every addon repository…");
+            App.Catalog.RefreshAsync(ct).GetAwaiter().GetResult();
+            foreach (var prob in App.Catalog.Problems) d.AppendLog("Problem: " + prob);
+            var addons = App.Catalog.Tools.Where(m => m.IsAddon).ToList();
+            if (addons.Count == 0) { d.AppendLog("No addons yet."); return; }
+            var results = HealthCheck.RunAsync(App.Installer, addons,
+                new Progress<(int done, int total)>(x => p.Report(new JobProgress((double)x.done / x.total, $"Checked {x.done} of {x.total}"))), ct).GetAwaiter().GetResult();
+            foreach (var r in results) d.AppendLog(r.Error == null ? $"OK    {r.Tool.Name}: {r.Detail}" : $"FAIL  {r.Tool.Name}: {r.Error}");
+            d.AppendLog(results.All(r => r.Error == null) ? "All addons can be installed." : "Fix the failing repositories (publish a release whose file matches source.assetPattern).");
+        });
     }
 
     private static void AddAddon()

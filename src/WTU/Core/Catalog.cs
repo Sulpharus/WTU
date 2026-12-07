@@ -57,6 +57,15 @@ public sealed class Catalog(AppPaths paths, Settings settings, GitHub github)
         var json = await github.GetRawFileAsync(repo, "wtu-addon.json", ct)
                    ?? throw new InvalidOperationException($"{repo} has no wtu-addon.json in its default branch.");
         var m = ParseAddon(json, repo) ?? throw new InvalidOperationException(Problems.LastOrDefault() ?? "Invalid wtu-addon.json.");
+        if (m.Validate() is { } err) throw new InvalidOperationException("wtu-addon.json: " + err);
+        // Only accept addons that can actually be installed right now: no dead entries in the library.
+        try
+        {
+            if (m.Source.Type == SourceType.Github) await github.ResolveLatestAsync(m.Source.Repo!, m.Source.AssetPattern, ct);
+            else if (m.Source.Type == SourceType.Url) await HealthCheck.ProbeUrlAsync(m.Source.Url!, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        { throw new InvalidOperationException($"{repo} has no installable download yet: {ex.Message}"); }
         WriteCache(CacheName("addon:" + repo), json);
         return m;
     }

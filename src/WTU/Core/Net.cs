@@ -112,7 +112,8 @@ public sealed class GitHub(AppPaths paths, Settings settings)
             using var req = new HttpRequestMessage(HttpMethod.Get, "https://api.github.com/" + apiPath);
             req.Headers.Accept.ParseAdd("application/vnd.github+json");
             if (hit?.ETag != null) req.Headers.TryAddWithoutValidation("If-None-Match", hit.ETag);
-            if (!string.IsNullOrWhiteSpace(settings.GitHubToken)) req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", settings.GitHubToken);
+            var token = !string.IsNullOrWhiteSpace(settings.GitHubToken) ? settings.GitHubToken : Environment.GetEnvironmentVariable("GITHUB_TOKEN");
+            if (!string.IsNullOrWhiteSpace(token)) req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             HttpResponseMessage resp;
             try { resp = await Net.Http.SendAsync(req, ct); }
             catch when (hit != null) { return JsonDocument.Parse(hit.Json).RootElement.Clone(); } // offline: use the cache
@@ -140,9 +141,35 @@ public sealed class GitHub(AppPaths paths, Settings settings)
     }
 
     /// <summary>Latest release asset whose name matches <paramref name="assetPattern"/>.</summary>
+    /// <remarks>
+    /// Falls back so a source doesn't go dead when a release is half-uploaded or renamed its files:
+    /// latest release → the newest recent release that has a matching asset → (no pattern) the default branch as a zip.
+    /// Pre-releases are only used when the repo has no full release at all.
+    /// </remarks>
     public async Task<ResolvedDownload> ResolveLatestAsync(string repo, string? assetPattern, CancellationToken ct)
     {
-        var rel = await GetJsonAsync($"repos/{repo}/releases/latest", ct);
+        bool hasLatest = true;
+        try
+        {
+            var latest = await GetJsonAsync($"repos/{repo}/releases/latest", ct);
+            if (MatchRelease(latest, repo, assetPattern) is { } hit) return hit;
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound) { hasLatest = false; }
+
+        var list = await GetJsonAsync($"repos/{repo}/releases?per_page=15", ct);
+        foreach (var r in list.EnumerateArray())
+        {
+            bool pre = r.TryGetProperty("prerelease", out var p) && p.GetBoolean();
+            if (pre && hasLatest) continue;
+            if (MatchRelease(r, repo, assetPattern) is { } older) return older;
+        }
+        if (string.IsNullOrWhiteSpace(assetPattern))
+            return new ResolvedDownload($"https://api.github.com/repos/{repo}/zipball", $"{repo.Replace('/', '-')}-main.zip", "main", null);
+        throw new InvalidOperationException($"No recent release of {repo} has a file matching /{assetPattern}/.");
+    }
+
+    private static ResolvedDownload? MatchRelease(JsonElement rel, string repo, string? assetPattern)
+    {
         var tag = rel.GetProperty("tag_name").GetString() ?? "";
         var version = CleanVersion(tag);
         if (string.IsNullOrWhiteSpace(assetPattern))
@@ -159,7 +186,7 @@ public sealed class GitHub(AppPaths paths, Settings settings)
             string? sha = a.TryGetProperty("digest", out var d) && d.ValueKind == JsonValueKind.String ? d.GetString() : null;
             return new ResolvedDownload(a.GetProperty("browser_download_url").GetString()!, name, version, sha);
         }
-        throw new InvalidOperationException($"No asset in {repo} release {tag} matches /{assetPattern}/.");
+        return null;
     }
 
     /// <summary>Reads a file from a repo's default branch (used for wtu-addon.json).</summary>

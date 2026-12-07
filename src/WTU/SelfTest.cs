@@ -56,6 +56,36 @@ public static class SelfTest
             Check("PowerToys = non-portable, user scope, no admin", !pt.IsPortable && pt.SupportsUserScope && pt.SupportsMachineScope && !pt.NeedsAdmin);
             Check("Rufus = portable but runs as admin", ru.IsPortable && ru.NeedsAdmin && !ru.InstallNeedsAdmin);
             Check("Windows Terminal = winget, user scope", wt.Install.Kind == InstallKind.Winget && !wt.NeedsAdmin);
+
+            // library structure: every built-in tool sits in a known category and a subcategory with at least two picks
+            var seed = c.Tools.Where(t => t.Origin == "seed").ToList();
+            var noSub = seed.Where(t => t.Subcategory == null || ToolVisuals.CategoryRank(t.Category) >= ToolVisuals.CategoryOrder.Length).Select(t => t.Id).ToList();
+            Check("every seed tool has a known category and a subcategory", noSub.Count == 0, string.Join(",", noSub));
+            var thin = seed.GroupBy(t => t.Category + " › " + t.Subcategory).Where(g => g.Count() < 2).Select(g => g.Key).ToList();
+            Check("every subcategory offers at least two tools", thin.Count == 0, string.Join("; ", thin));
+            Check("library is broad (≥ 12 categories, ≥ 35 subcategories)",
+                seed.Select(t => t.Category).Distinct().Count() >= 12 && seed.Select(t => t.Category + t.Subcategory).Distinct().Count() >= 35,
+                $"{seed.Select(t => t.Category).Distinct().Count()} categories, {seed.Select(t => t.Category + t.Subcategory).Distinct().Count()} subcategories");
+        });
+
+        // ---------- self-update staging ----------
+        Try("self-update", () =>
+        {
+            var dir = Path.Combine(paths.Data, "update");
+            Directory.CreateDirectory(dir);
+            File.WriteAllText(Path.Combine(dir, "WTU.exe"), "stub");
+            File.WriteAllText(Path.Combine(dir, "version.txt"), "99.0.0");
+            File.WriteAllText(paths.Exe + ".old", "old");
+            var u = new SelfUpdate(paths, settings, App.GitHub);
+            u.Initialize();
+            Check("a staged newer WTU version is picked up", u.Staged == "99.0.0");
+            Check("the previous exe (.old) is cleaned up", !File.Exists(paths.Exe + ".old"));
+            Check("only a WTU started from its own folder replaces itself", !u.CanApply && !u.Apply());
+            File.WriteAllText(Path.Combine(dir, "version.txt"), "0.0.1");
+            u = new SelfUpdate(paths, settings, App.GitHub);
+            u.Initialize();
+            Check("a staged older version is discarded", u.Staged == null && !Directory.Exists(dir));
+            Check("default update repo", u.Repo == SelfUpdate.DefaultRepo);
         });
 
         // ---------- non-admin mode ----------
@@ -105,6 +135,25 @@ public static class SelfTest
                 var r = Sync(() => App.GitHub.ResolveLatestAsync("notepad-plus-plus/notepad-plus-plus", "^npp\\.[\\d.]+\\.portable\\.x64\\.zip$", CancellationToken.None));
                 Check("GitHub resolves Notepad++ portable asset", r.FileName.EndsWith(".zip") && Versions.IsComparable(r.Version), $"{r.FileName} v{r.Version}");
                 Check("GitHub asset has a SHA-256 digest", r.Sha256?.StartsWith("sha256:") == true, r.Sha256);
+                var z = Sync(() => App.GitHub.ResolveLatestAsync("ip7z/7zip", null, CancellationToken.None));
+                Check("addon without asset pattern falls back to the source zip", z.Url.Contains("zipball"), z.Url);
+                var none = Sync(async () => { try { await App.GitHub.ResolveLatestAsync("ip7z/7zip", "^does-not-exist$", CancellationToken.None); return null; } catch (Exception ex) { return ex.Message; } });
+                Check("a pattern no release matches fails with a clear message", none?.Contains("No recent release") == true, none);
+            });
+
+            Try("health check", () =>
+            {
+                var ids = new[] { "everything", "wiztree", "grepwin", "windows-terminal" };
+                var res = Sync(() => HealthCheck.RunAsync(App.Installer, ids.Select(i => App.Catalog.Find(i)!)));
+                Check("source health check passes for url, github and winget tools", res.All(r => r.Error == null), string.Join("; ", res.Where(r => r.Error != null).Select(r => r.Tool.Id + ": " + r.Error)));
+                var bad = JsonSerializer.Deserialize<ToolManifest>(JsonSerializer.Serialize(App.Catalog.Find("everything"), Settings.Json), Settings.Json)!;
+                bad.Source.Url = "https://www.voidtools.com/does-not-exist-wtu.zip";
+                Check("health check reports a dead link", Sync(() => HealthCheck.CheckAsync(App.Installer, bad, CancellationToken.None)).Error != null);
+                if (Installer.WingetAvailable)
+                {
+                    var wv = Sync(() => Installer.WingetLatestAsync("Microsoft.WindowsTerminal", CancellationToken.None));
+                    Check("winget reports the latest version for update checks", Versions.IsComparable(wv), wv);
+                }
             });
 
             Try("portable install", () =>

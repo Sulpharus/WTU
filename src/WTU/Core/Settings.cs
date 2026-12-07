@@ -10,6 +10,10 @@ public sealed class Settings
     public List<string> CatalogUrls { get; set; } = [];
     public List<string> AddonRepos { get; set; } = [];  // "owner/repo"
     public string? GitHubToken { get; set; }           // optional, raises the GitHub API limit from 60 to 5000 requests/h
+    public bool AutoUpdate { get; set; } = true;       // download new WTU releases and install them on restart
+    public string? UpdateRepo { get; set; }            // null = SelfUpdate.DefaultRepo
+    public bool CheckToolUpdates { get; set; } = true; // look for new tool/addon versions at start and every few hours
+    public bool AutoInstallToolUpdates { get; set; }   // also install them, for portable tools and addons (no admin, no installer)
 
     [JsonIgnore] private string? _file;
 

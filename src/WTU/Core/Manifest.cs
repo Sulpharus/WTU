@@ -56,6 +56,8 @@ public sealed class ToolManifest
     public string? Homepage { get; set; }
     public string? License { get; set; }
     public string Category { get; set; } = "Other";
+    /// <summary>Finer grouping inside the category, e.g. "Archives" in "Files &amp; Search".</summary>
+    public string? Subcategory { get; set; }
     public List<string> Tags { get; set; } = [];
     public List<string> Keywords { get; set; } = [];
     public SourceSpec Source { get; set; } = new();
@@ -77,7 +79,7 @@ public sealed class ToolManifest
 
     /// <summary>The text the semantic index embeds.</summary>
     [JsonIgnore] public string SearchText =>
-        $"{Name}. {Description} Category: {Category}. {string.Join(", ", Tags)}. {string.Join(", ", Keywords)}";
+        $"{Name}. {Description} Category: {Category}{(Subcategory != null ? " › " + Subcategory : "")}. {string.Join(", ", Tags)}. {string.Join(", ", Keywords)}";
 
     /// <summary>Basic sanity check; returns the problem or null.</summary>
     public string? Validate()

@@ -34,6 +34,20 @@ public static class CommandLine
         return ok ? 0 : 1;
     }
 
+    /// <summary>WTU.exe --check-catalog &lt;report.txt&gt; [--ids a,b]: resolves every catalog source; exit code = number of failures.</summary>
+    public static int CheckCatalog(string reportFile, string? ids)
+    {
+        var filter = ids?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var results = Task.Run(async () =>
+        {
+            try { await App.Catalog.RefreshAsync(); } catch { }
+            var tools = App.Catalog.Tools.Where(m => filter == null || filter.Contains(m.Id));
+            return await HealthCheck.RunAsync(App.Installer, tools);
+        }).GetAwaiter().GetResult();
+        File.WriteAllText(reportFile, HealthCheck.Report(results) + string.Concat(App.Catalog.Problems.Select(p => "PROBLEM " + p + Environment.NewLine)));
+        return results.Count(r => r.Error != null) + App.Catalog.Problems.Count;
+    }
+
     /// <summary>WTU.exe --uninstall-self: WTU's own Settings › Apps entry.</summary>
     public static int UninstallSelf()
     {

@@ -76,6 +76,52 @@ public sealed class SettingsView : UserControl
         else
             c4.Children.Add(Button("Download and turn on", "Download the model into Data\\models.", (_, _) => { ToolsView.EnableSmartSearch(); Reload(); }, "Btn.Primary"));
 
+        // ----- updates -----
+        var up = App.Updater;
+        page.Children.Add(Card("Updates", $"WTU updates itself from its GitHub releases ({up.Repo}) and checks your installed tools and addons for new versions at start-up and every 4 hours.", out var cu));
+        CheckBox Toggle(string text, string tip, bool value, Action<bool> set)
+        {
+            var cb = new CheckBox { Content = text, ToolTip = tip, IsChecked = value, Margin = new Thickness(0, 2, 0, 6) };
+            cb.Checked += (_, _) => { set(true); s.Save(); };
+            cb.Unchecked += (_, _) => { set(false); s.Save(); };
+            cu.Children.Add(cb);
+            return cb;
+        }
+        Toggle("Update WTU automatically", "Downloads new WTU releases in the background (SHA-256 verified) and installs them when you restart or close WTU.", s.AutoUpdate, v => s.AutoUpdate = v);
+        var checkTools = Toggle("Check installed tools and addons for updates", "New versions appear under Updates with a count in the sidebar.", s.CheckToolUpdates, v => s.CheckToolUpdates = v);
+        var autoTools = Toggle("Also install updates of portable tools and addons automatically", "Runs without admin rights or installer windows; the tools keep their settings. Installer-based programs still wait for you under Updates.",
+            s.AutoInstallToolUpdates, v => s.AutoInstallToolUpdates = v);
+        autoTools.Margin = new Thickness(22, 0, 0, 8);
+        autoTools.IsEnabled = s.CheckToolUpdates;
+        checkTools.Checked += (_, _) => autoTools.IsEnabled = true;
+        checkTools.Unchecked += (_, _) => autoTools.IsEnabled = false;
+
+        var upStatus = new TextBlock { FontSize = 12.5, Margin = new Thickness(0, 2, 0, 6), TextWrapping = TextWrapping.Wrap };
+        void ShowStatus() => upStatus.Text =
+            up.Busy ? "Checking…" :
+            up.Error != null ? "Couldn't check for WTU updates: " + up.Error :
+            up.Staged != null ? $"WTU {up.Staged} is downloaded and verified. It is installed when you restart or close WTU." :
+            up.Available != null ? $"WTU {up.Available} is available (you have {App.Version})." + (up.CanApply ? "" : " This copy isn't running from its WTU folder, so it can't update itself.") :
+            up.LastCheck != null ? $"WTU {App.Version} is the latest version (checked {up.LastCheck:HH:mm})." : $"You have WTU {App.Version}.";
+        ShowStatus();
+        cu.Children.Add(upStatus);
+        var upRow = new StackPanel { Orientation = Orientation.Horizontal };
+        upRow.Children.Add(Button("Check now", "Look for a new WTU version and new tool versions right away.", async (b, _) =>
+        {
+            ((Button)b).IsEnabled = false;
+            upStatus.Text = "Checking…";
+            var errs = await App.Installer.CheckUpdatesAsync();
+            await App.Updater.CheckAsync(download: s.AutoUpdate && up.CanApply);
+            ((Button)b).IsEnabled = true;
+            ShowStatus();
+            int n = App.Installer.Updatable().Count;
+            upStatus.Text += $"\n{(n == 0 ? "All tools are up to date." : $"{n} tool update{(n == 1 ? "" : "s")} available under Updates.")}" +
+                             (errs.Count > 0 ? $" {errs.Count} check(s) failed." : "");
+        }));
+        if (up.Staged != null && up.CanApply)
+            upRow.Children.Add(Button("Restart now", "Install the downloaded WTU version and restart.", (_, _) => MainWindow.RestartIntoUpdate(), "Btn.Primary"));
+        cu.Children.Add(upRow);
+
         // ----- catalogs -----
         page.Children.Add(Card("Catalog sources", "WTU ships with a built-in catalog. Add the raw URL of your own catalog JSON (for example index.json in your wtu-catalog GitHub repo) to offer more tools. One URL per line.", out var c5));
         var urls = new TextBox { Text = string.Join(Environment.NewLine, s.CatalogUrls), AcceptsReturn = true, MinHeight = 64, TextWrapping = TextWrapping.NoWrap, FontFamily = Res<System.Windows.Media.FontFamily>("F.Mono"), FontSize = 12 };

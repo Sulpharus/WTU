@@ -23,8 +23,21 @@ public static class ToolVisuals
         ["Media & Capture"] = ("", Color.FromRgb(0xDB, 0x27, 0x77)),
         ["Developer"] = ("", Color.FromRgb(0x47, 0x55, 0x69)),
         ["Network & Sharing"] = ("", Color.FromRgb(0x05, 0x96, 0x69)),
-        ["My Addons"] = ("", Color.FromRgb(0x8B, 0x5C, 0xF6)),
+        ["Security & Privacy"] = ("", Color.FromRgb(0xB9, 0x1C, 0x1C)),
+        ["Internet & Communication"] = ("", Color.FromRgb(0x02, 0x84, 0xC7)),
+        ["Office & Documents"] = ("", Color.FromRgb(0x15, 0x80, 0x3D)),
+        ["Gaming"] = ("", Color.FromRgb(0x9D, 0x17, 0x4D)),
+        ["My Addons"] =("", Color.FromRgb(0x8B, 0x5C, 0xF6)),
     };
+
+    /// <summary>Library order of the categories: your addons first, then by broad use case. Unknown ones go last, A–Z.</summary>
+    public static readonly string[] CategoryOrder =
+    [
+        "My Addons", "Files & Search", "Disk & Storage", "System & Diagnostics", "Productivity", "Media & Capture", "Text & Code",
+        "Developer", "Network & Sharing", "Security & Privacy", "Internet & Communication", "Office & Documents", "Gaming",
+    ];
+
+    public static int CategoryRank(string c) { int i = Array.IndexOf(CategoryOrder, c); return i < 0 ? CategoryOrder.Length : i; }
 
     public static (string glyph, Color color) CategoryLook(string category) =>
         Categories.TryGetValue(category, out var v) ? v : ("", Color.FromRgb(0x64, 0x74, 0x8B));

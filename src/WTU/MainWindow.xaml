@@ -32,6 +32,14 @@
                         MouseLeftButtonUp="AdminBadge_Click">
                     <TextBlock x:Name="AdminBadgeText" Foreground="#F5C84C" FontSize="12" TextWrapping="Wrap"/>
                 </Border>
+                <Border x:Name="SelfUpdateBadge" Background="#14284A" CornerRadius="6" Padding="10,7" Margin="0,0,0,10" Visibility="Collapsed" Cursor="Hand"
+                        ToolTip="A new WTU version is downloaded and verified. Click to restart into it now; otherwise it is installed when you close WTU."
+                        MouseLeftButtonUp="SelfUpdateBadge_Click">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock FontFamily="{StaticResource Icons}" Text="&#xE777;" Foreground="#7FB2FF" Margin="0,1,8,0"/>
+                        <TextBlock x:Name="SelfUpdateText" Foreground="#7FB2FF" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Border>
                 <Border x:Name="NonAdminBadge" Background="#13301C" CornerRadius="6" Padding="10,7" Margin="0,0,0,10" Visibility="Collapsed"
                         ToolTip="Only tools that install and run without admin rights are offered. Admin features are disabled.">
                     <StackPanel Orientation="Horizontal">
