@@ -13,6 +13,8 @@ meaning ("find what fills my disk"), installs them from their official sources a
 - **Non-admin mode:** hides every tool and feature that needs admin rights. It switches on automatically for accounts that can't elevate.
 - **Smart search:** all-MiniLM-L6-v2 (quantized ONNX, ~23 MB, downloaded on request) runs locally. It's combined with keyword, typo and synonym matching, and falls back to keyword search alone without the model.
 - **Verified downloads:** SHA-256 from the manifest or from GitHub's release asset digest.
+- **Library:** 90 tools in 12 categories and 45 subcategories, with the top two picks in each. Your addons are pinned on top.
+- **Updates:** WTU updates itself from its GitHub releases. The `WTU.exe` asset is digest-verified, then swapped in on restart. It also checks installed tools and addons every 4 hours. Both can be switched off in Settings.
 
 ## Build
 
@@ -29,6 +31,10 @@ Debug switches:
 | `--splash-frames <dir>` | Renders the intro animation frame by frame |
 | `--render-icon <dir>` | Regenerates `app.ico` from `Ui/Logo.cs` |
 | `--nosplash` | Skips the intro animation |
+| `--check-catalog <report.txt> [--ids a,b]` | Resolves every catalog/addon source. The exit code is the number of failures. Honours `GITHUB_TOKEN`. |
+
+## Releasing
+Publish with `.\publish.ps1`, then create a GitHub release tagged `vX.Y.Z` that has `dist\WTU.exe` as an asset named exactly `WTU.exe`. Bump `<Version>` in `WTU.csproj` first. Installed copies pick the release up automatically.
 
 ## Adding tools
 
@@ -38,7 +44,7 @@ Put a JSON file somewhere WTU can fetch it, e.g. `index.json` in a `wtu-catalog`
 ```json
 { "schema": 1, "tools": [ {
   "id": "wiztree", "name": "WizTree", "publisher": "Antibody Software",
-  "description": "Very fast disk space analyzer…", "category": "Disk & Storage",
+  "description": "Very fast disk space analyzer…", "category": "Disk & Storage", "subcategory": "Disk space",
   "tags": ["disk usage"], "keywords": ["find big files"],
   "source":  { "type": "github|url|winget", "repo": "owner/repo", "assetPattern": "regex",
                "machineAssetPattern": "regex", "url": "…", "machineUrl": "…", "version": "…", "wingetId": "…" },
