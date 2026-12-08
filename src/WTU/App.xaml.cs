@@ -53,6 +53,21 @@ public partial class App : Application
         if (ArgValue("--uninstall") is { } id) { Shutdown(CommandLine.UninstallTool(id, HasArg("--quiet"))); return; }
         if (HasArg("--uninstall-self")) { Shutdown(CommandLine.UninstallSelf()); return; }
 
+        // A verified update staged by an earlier run that didn't get swapped in on exit: install it now and restart into it.
+        if (Settings.AutoUpdate && Updater.Staged != null && Updater.CanApply && !HasArg("--snapshot"))
+        {
+            try
+            {
+                if (Updater.Apply())
+                {
+                    SelfInstall.Relaunch(Paths.Exe, string.Join(" ", e.Args.Select(a => a.Contains(' ') ? $"\"{a}\"" : a)));
+                    Shutdown(0);
+                    return;
+                }
+            }
+            catch { /* keep running this version; the badge offers the update */ }
+        }
+
         // Intro animation, skipped for automation (--snapshot), on request (--nosplash) and when Windows animations are off.
         bool splash = HasArg("--splash-frames") ||
                       (SystemParameters.ClientAreaAnimation && !HasArg("--snapshot") && !HasArg("--nosplash"));
@@ -112,7 +127,11 @@ public partial class App : Application
         MainWindow = w;
         ShutdownMode = ShutdownMode.OnMainWindowClose;
         w.Show();
+        _mainShown = true;
     }
+
+    // Application.MainWindow is already cleared when the main window has closed, so OnExit can't test it.
+    private static bool _mainShown;
 
     /// <summary>The copy WTU was first started from: deleted once that process has exited.</summary>
     private static void CleanupOldCopy(string path)
@@ -132,7 +151,7 @@ public partial class App : Application
     {
         Search?.Dispose();
         // A downloaded WTU update is swapped in on exit, so the next start runs the new version.
-        if (MainWindow is WTU.MainWindow && Settings?.AutoUpdate == true)
+        if (_mainShown && Settings?.AutoUpdate == true)
             try { Updater?.Apply(); } catch { }
         base.OnExit(e);
     }
