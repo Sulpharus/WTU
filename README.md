@@ -63,6 +63,6 @@ How the badges are derived:
 ### Your own addons
 Any GitHub repo with a `wtu-addon.json` in its root (same fields, most of them optional) can be added under **Addons**. WTU installs the latest release asset that matches `source.assetPattern`, or the source zip when no pattern is given. Updates copy over the addon's folder, so data it keeps next to its exe survives. A running addon is asked to quit first (with `install.stopArgs` if set, otherwise by closing its window) and started again afterwards.
 
-A fresh WTU comes with the Sulpharus apps as addons: [Drawers](https://github.com/Sulpharus/Drawers), [UltiMacro](https://github.com/Sulpharus/UltiMacro), [WebDownloader](https://github.com/Sulpharus/WebDownloader) and [Partition Editor](https://github.com/Sulpharus/PartitionEditor). Remove any of them under **Addons**.
+A fresh WTU comes with the Sulpharus apps as addons: [Drawers](https://github.com/Sulpharus/Drawers), [UltiMacro](https://github.com/Sulpharus/UltiMacro), [WebDownloader](https://github.com/Sulpharus/WebDownloader) [Partition Editor](https://github.com/Sulpharus/PartitionEditor) and [App Mover](https://github.com/Sulpharus/AppMover). Remove any of them under **Addons**.
 
 `--selftest --root <tmp> --addons owner/repo,…` installs, updates (while running) and uninstalls each addon for real.

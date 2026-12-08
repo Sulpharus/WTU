@@ -10,7 +10,7 @@ public sealed class Settings
     public List<string> CatalogUrls { get; set; } = [];
     public List<string> AddonRepos { get; set; } = [.. DefaultAddons];  // "owner/repo"
     /// <summary>The Sulpharus app family, offered as addons on a fresh WTU. Removing one in Addons sticks.</summary>
-    public static readonly string[] DefaultAddons = ["Sulpharus/Drawers", "Sulpharus/UltiMacro", "Sulpharus/WebDownloader", "Sulpharus/PartitionEditor"];
+    public static readonly string[] DefaultAddons = ["Sulpharus/Drawers", "Sulpharus/UltiMacro", "Sulpharus/WebDownloader", "Sulpharus/PartitionEditor", "Sulpharus/AppMover"];
     public string? GitHubToken { get; set; }           // optional, raises the GitHub API limit from 60 to 5000 requests/h
     public bool AutoUpdate { get; set; } = true;       // download new WTU releases and install them on restart
     public string? UpdateRepo { get; set; }            // null = SelfUpdate.DefaultRepo
