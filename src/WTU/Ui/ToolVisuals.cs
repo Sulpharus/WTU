@@ -54,7 +54,7 @@ public static class ToolVisuals
             };
         }
         var (glyph, color) = CategoryLook(m.Category);
-        return new Border
+        var tile = new Border
         {
             Width = size, Height = size, CornerRadius = new CornerRadius(size * 0.22),
             Background = new LinearGradientBrush(color, Darken(color, 0.75), 45),
@@ -64,6 +64,41 @@ public static class ToolVisuals
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
             },
         };
+        if (RemoteIcon(m.IconUrl, size) is not { } logo) return tile;
+        // The glyph tile shows until the logo has downloaded, and stays if it can't be (offline, bad URL).
+        var host = new Grid { Width = size, Height = size };
+        host.Children.Add(tile);
+        var image = new Image { Source = logo, Width = size, Height = size, Stretch = Stretch.Uniform, Opacity = 0 };
+        void Show() { image.Opacity = 1; tile.Visibility = Visibility.Hidden; }
+        if (logo is BitmapImage { IsDownloading: true } b) b.DownloadCompleted += (_, _) => Show(); else Show();
+        host.Children.Add(image);
+        return host;
+    }
+
+    private static readonly Dictionary<string, BitmapImage?> RemoteCache = [];
+
+    /// <summary>True while any addon logo is still downloading (the --snapshot debug aid waits for them).</summary>
+    public static bool RemoteIconsLoading => RemoteCache.Values.Any(b => b is { IsDownloading: true });
+
+    /// <summary>Logo from the manifest's iconUrl (https only), downloaded once per session.</summary>
+    private static BitmapImage? RemoteIcon(string? url, double size)
+    {
+        if (string.IsNullOrWhiteSpace(url) || !Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps) return null;
+        if (RemoteCache.TryGetValue(url, out var hit)) return hit;
+        BitmapImage? img = null;
+        try
+        {
+            img = new BitmapImage();
+            img.BeginInit();
+            img.UriSource = uri;
+            img.DecodePixelWidth = 96;
+            img.CacheOption = BitmapCacheOption.OnLoad;
+            img.EndInit();
+            img.DownloadFailed += (_, _) => RemoteCache[url] = null;
+        }
+        catch { img = null; }
+        RemoteCache[url] = img;
+        return img;
     }
 
     private static Color Darken(Color c, double f) => Color.FromRgb((byte)(c.R * f), (byte)(c.G * f), (byte)(c.B * f));

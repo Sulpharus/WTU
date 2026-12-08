@@ -127,6 +127,7 @@ public sealed class Installer(AppPaths paths, Settings settings, Catalog catalog
     {
         var dir = paths.ToolDir(m.Id, m.IsAddon);
         Directory.CreateDirectory(dir);
+        bool restart = StopRunning(m.Name, m.Install.StopArgs, dir, log);
         p.Report(new(0.75, "Unpacking…"));
         bool isZip = file.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
         if (isZip)
@@ -157,8 +158,56 @@ public sealed class Installer(AppPaths paths, Settings settings, Catalog catalog
         };
         if (settings.RegisteredWithWindows) RegisterPortable(m, t, log);
         db.Upsert(t);
+        if (restart && launch != null && !m.Install.RunAsAdmin)
+        {
+            try { Process.Start(new ProcessStartInfo(launch) { UseShellExecute = true, WorkingDirectory = dir }); log($"Restarted {m.Name}."); }
+            catch (Exception ex) { log($"Couldn't restart {m.Name}: {ex.Message}"); }
+        }
         p.Report(new(1, "Installed."));
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// An update can't replace the files of a tool that is running (tray apps run all the time). Asks running copies from
+    /// <paramref name="dir"/> to quit: the manifest's stop arguments if it has them, otherwise a window close. Returns true
+    /// when something was stopped (so it gets started again afterwards); throws when it won't quit.
+    /// </summary>
+    private static bool StopRunning(string name, string? stopArgs, string dir, Action<string> log)
+    {
+        static List<Process> Running(string dir)
+        {
+            var root = Path.GetFullPath(dir).TrimEnd('\\') + "\\";
+            var list = new List<Process>();
+            foreach (var pr in Process.GetProcesses())
+            {
+                try { if (pr.MainModule?.FileName is { } f && f.StartsWith(root, StringComparison.OrdinalIgnoreCase)) { list.Add(pr); continue; } }
+                catch { /* other users' / elevated processes */ }
+                pr.Dispose();
+            }
+            return list;
+        }
+        var running = Running(dir);
+        if (running.Count == 0) return false;
+        log($"{name} is running; asking it to quit first.");
+        var exe = running[0].MainModule!.FileName;
+        if (!string.IsNullOrWhiteSpace(stopArgs))
+        {
+            try { using var s = Process.Start(new ProcessStartInfo(exe, stopArgs) { UseShellExecute = false, CreateNoWindow = true }); s?.WaitForExit(10_000); }
+            catch (Exception ex) { log($"Stop command failed: {ex.Message}"); }
+        }
+        else foreach (var pr in running) { try { pr.CloseMainWindow(); } catch { } }
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        foreach (var pr in running)
+        {
+            try { pr.WaitForExit((int)Math.Max(0, (deadline - DateTime.UtcNow).TotalMilliseconds)); } catch { }
+        }
+        if (Running(dir) is { Count: > 0 } still)
+        {
+            foreach (var pr in still) pr.Dispose();
+            throw new InvalidOperationException($"{name} is still running. Quit it (check the notification area) and try again.");
+        }
+        log($"{name} closed.");
+        return true;
     }
 
     /// <summary>Start Menu shortcut + Settings › Apps entry for a portable tool.</summary>
@@ -366,6 +415,8 @@ public sealed class Installer(AppPaths paths, Settings settings, Catalog catalog
         if (t.Portable)
         {
             p.Report(new(0.2, "Removing files…"));
+            if (t.InstallDir != null && Directory.Exists(t.InstallDir))
+                StopRunning(t.Name, catalog.Find(t.Id)?.Install.StopArgs, t.InstallDir, log);
             UnregisterPortable(t);
             if (t.InstallDir != null && Directory.Exists(t.InstallDir))
             {

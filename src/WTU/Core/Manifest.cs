@@ -37,6 +37,9 @@ public sealed class InstallSpec
     public string? Launch { get; set; }
     /// <summary>The tool itself needs admin rights to run (e.g. Rufus).</summary>
     public bool RunAsAdmin { get; set; }
+    /// <summary>Portable: arguments that ask a running copy to quit (e.g. "--exit"), used before an update replaces its files.
+    /// Without them WTU asks its windows to close.</summary>
+    public string? StopArgs { get; set; }
 }
 
 public sealed class DetectSpec
@@ -54,6 +57,8 @@ public sealed class ToolManifest
     public string? Publisher { get; set; }
     public string Description { get; set; } = "";
     public string? Homepage { get; set; }
+    /// <summary>Optional https URL of a square PNG logo, shown until the tool is installed (then its exe icon is used).</summary>
+    public string? IconUrl { get; set; }
     public string? License { get; set; }
     public string Category { get; set; } = "Other";
     /// <summary>Finer grouping inside the category, e.g. "Archives" in "Files &amp; Search".</summary>

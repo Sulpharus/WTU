@@ -202,6 +202,7 @@ public partial class MainWindow : Window
         async Task Shot(string name)
         {
             await Task.Delay(400);
+            for (int i = 0; i < 50 && ToolVisuals.RemoteIconsLoading; i++) await Task.Delay(100); // addon logos
             UpdateLayout();
             var rtb = new System.Windows.Media.Imaging.RenderTargetBitmap((int)ActualWidth, (int)ActualHeight, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
             var dv = new System.Windows.Media.DrawingVisual();

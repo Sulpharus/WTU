@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using WTU.Core;
 using WTU.Core.Search;
@@ -183,6 +184,47 @@ public static class SelfTest
                 Check("uninstall removes the Settings › Apps entry", !WinIntegration.HasUserUninstallKey(WinIntegration.ToolKey(m.Id)));
                 Check("uninstall removes the record", App.Db.Get(m.Id) == null);
             });
+
+            // --addons owner/repo,owner/repo: the real addon flow against published repos (large downloads, so opt-in).
+            if (App.ArgValue("--addons") is { } addonList)
+                foreach (var repo in addonList.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                    Try($"addon {repo}", () =>
+                    {
+                        var m = Sync(() => App.Catalog.ProbeAddonAsync(repo));
+                        Check($"{repo}: wtu-addon.json resolves to a download", m.IsAddon && m.Install.Launch != null, m.Install.Launch);
+                        var log = new List<string>();
+                        Sync(() => App.Installer.InstallAsync(m, "user", new Progress<JobProgress>(), log.Add, CancellationToken.None));
+                        var t = App.Db.Get(m.Id);
+                        Check($"{repo}: installed into Addons\\{m.Id}", t?.InstallDir != null && t.InstallDir.Contains(Path.Combine("Addons", m.Id)), t?.InstallDir);
+                        Check($"{repo}: launch exe found", t?.LaunchPath != null && File.Exists(t.LaunchPath) &&
+                              Path.GetFileName(t.LaunchPath).Equals(m.Install.Launch, StringComparison.OrdinalIgnoreCase), t?.LaunchPath);
+                        Check($"{repo}: release digest verified", log.Any(l => l.Contains("SHA-256 verified")));
+                        Check($"{repo}: version recorded", !string.IsNullOrEmpty(t?.Version), t?.Version);
+                        Check($"{repo}: runs as admin only if declared", t?.RunAsAdmin == m.Install.RunAsAdmin);
+                        if (App.Settings.RegisteredWithWindows)
+                            Check($"{repo}: Start Menu shortcut", t?.ShortcutPath != null && File.Exists(t.ShortcutPath), t?.ShortcutPath);
+                        var marker = Path.Combine(t!.InstallDir!, "data-survives-update.txt");
+                        File.WriteAllText(marker, "x");
+                        // Start it (unless it needs admin): an update must stop the running copy, replace it and start it again.
+                        // Apps that are already running elsewhere on this PC hand over to that copy and exit; nothing to test then.
+                        Process? running = null;
+                        if (!m.Install.RunAsAdmin)
+                        {
+                            running = Process.Start(new ProcessStartInfo(t.LaunchPath!) { UseShellExecute = true, WorkingDirectory = t.InstallDir });
+                            Thread.Sleep(4000);
+                            if (running == null || running.HasExited) running = null;
+                        }
+                        Sync(() => App.Installer.InstallAsync(m, "user", new Progress<JobProgress>(), log.Add, CancellationToken.None));
+                        Check($"{repo}: update keeps the addon's own data", File.Exists(marker));
+                        if (running != null)
+                        {
+                            Check($"{repo}: update stopped the running copy", running.HasExited && log.Any(l => l.Contains("closed.")));
+                            Check($"{repo}: and started it again", log.Any(l => l.StartsWith("Restarted ")));
+                            Thread.Sleep(3000);
+                        }
+                        Sync(() => App.Installer.UninstallAsync(m.Id, new Progress<JobProgress>(), log.Add, CancellationToken.None));
+                        Check($"{repo}: uninstall removes it", !Directory.Exists(t.InstallDir) && App.Db.Get(m.Id) == null);
+                    });
         }
 
         // ---------- search ----------
