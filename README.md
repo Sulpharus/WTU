@@ -66,3 +66,7 @@ Any GitHub repo with a `wtu-addon.json` in its root (same fields, most of them o
 A fresh WTU comes with the Sulpharus apps as addons: [Drawers](https://github.com/Sulpharus/Drawers), [UltiMacro](https://github.com/Sulpharus/UltiMacro), [WebDownloader](https://github.com/Sulpharus/WebDownloader) [Partition Editor](https://github.com/Sulpharus/PartitionEditor) and [App Mover](https://github.com/Sulpharus/AppMover). Remove any of them under **Addons**.
 
 `--selftest --root <tmp> --addons owner/repo,…` installs, updates (while running) and uninstalls each addon for real.
+
+## Licence
+
+[PolyForm Noncommercial 1.0.0](LICENSE): free to use, share and modify for personal, educational and other noncommercial purposes. Commercial use is not covered; ask for permission first.
